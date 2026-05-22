@@ -1,0 +1,115 @@
+ ═══════════════════════════════════════════════════════════
+    EMERGENCY DISPATCH ENGINE  —  4 Algorithms
+  ═══════════════════════════════════════════════════════════
+
+  INPUT:  caseType, severity, latitude, longitude
+  OUTPUT: DispatchResult { units[], hospital, log[] }
+
+  ──────────────────────────────────────────────────────────
+  ALGORITHM 1 — HAVERSINE DISTANCE SORT
+  ──────────────────────────────────────────────────────────
+    userPoint = (latitude, longitude)
+
+    FOR each center in database:
+        a = sin²(Δlat/2) + cos(lat1)·cos(lat2)·sin²(Δlng/2)
+        center.distanceKm = 6371 · 2 · atan2(√a, √(1−a))
+
+    sortedCenters = ORDER BY distanceKm ASC
+
+    → Output: ranked list, nearest center first
+
+
+  ──────────────────────────────────────────────────────────
+  ALGORITHM 2 — AVAILABILITY WATERFALL  (called per vehicle)
+  ──────────────────────────────────────────────────────────
+    FUNCTION FindVehicle(vehicleType):
+
+      PHASE A — local zone (0 to 50 km):
+        FOR center IN sortedCenters:
+            IF center.distance > 50km → STOP (list is sorted)
+            vehicle = center.vehicles
+                      WHERE type = vehicleType AND available = true
+                      TAKE first
+            IF vehicle FOUND:
+                vehicle.available = false          ← mark dispatched
+                RETURN unit(vehicle, crossCity=false)
+
+      PHASE B — cross-city (50 to 400 km):
+        FOR center IN sortedCenters:
+            IF center.distance ≤ 50km  → SKIP (already checked)
+            IF center.distance > 400km → STOP
+            vehicle = center.vehicles
+                      WHERE type = vehicleType AND available = true
+                      TAKE first
+            IF vehicle FOUND:
+                vehicle.available = false
+                RETURN unit(vehicle, crossCity=true)
+
+      RETURN null   ← none found in region
+
+
+  ──────────────────────────────────────────────────────────
+  ALGORITHM 3 — MULTI-UNIT DISPATCH
+  ──────────────────────────────────────────────────────────
+    vehicleJobs = BUILD job list from (caseType × severity):
+
+        Medical  + Low      → [Ambulance]
+        Medical  + Medium   → [Ambulance, Ambulance]
+        Medical  + Critical → [Ambulance, Ambulance, RescueUnit]
+
+        Fire     + Low      → [FireTruck]
+        Fire     + Medium   → [FireTruck, FireTruck]
+        Fire     + Critical → [FireTruck, FireTruck, HazmatUnit]
+
+        Accident + Low      → [Ambulance, RescueUnit]
+        Accident + Medium   → [Ambulance, Ambulance, RescueUnit]
+        Accident + Critical → [Ambulance, Ambulance, RescueUnit, RescueUnit]
+
+        General  + any      → [PoliceUnit, ...]
+
+    dispatchedUnits = []
+    FOR each vehicleType IN vehicleJobs:
+        unit = FindVehicle(vehicleType)        ← calls Algorithm 2
+        IF unit ≠ null → dispatchedUnits.ADD(unit)
+
+    isMultiCenter = COUNT DISTINCT centers in dispatchedUnits > 1
+    isCrossCity   = ANY unit WHERE crossCity = true
+
+
+  ──────────────────────────────────────────────────────────
+  ALGORITHM 4 — SPECIALTY HOSPITAL ROUTING
+  ──────────────────────────────────────────────────────────
+    IF caseType NOT IN [Medical, Accident] → SKIP
+
+    FOR each hospital in database:
+        hospital.distanceKm = Haversine(userPoint, hospital.location)
+    sortedHospitals = ORDER BY distanceKm ASC
+
+    PASS 1 — specialty match:
+      FOR hospital IN sortedHospitals:
+          IF hospital.beds = 0         → SKIP
+          IF NOT hospital.has(need)    → SKIP  (Trauma/Burn/Cardiac/…)
+          hospital.beds -= 1
+          RETURN (hospital, rerouted=false)
+
+    PASS 2 — fallback (any bed):
+      FOR hospital IN sortedHospitals:
+          IF hospital.beds = 0 → SKIP
+          hospital.beds -= 1
+          RETURN (hospital, rerouted=true)
+
+    RETURN (null, false)   ← all hospitals full
+
+
+  ──────────────────────────────────────────────────────────
+  FINAL RESULT
+  ──────────────────────────────────────────────────────────
+    RETURN {
+        dispatchId,
+        caseType,   severity,   dispatchedAt,
+        units[]          ← from Algorithm 3
+        assignedHospital ← from Algorithm 4
+        hospitalRerouted,
+        isMultiCenter,   isCrossCity,
+        algorithmLog[]   ← every decision step logged
+    }

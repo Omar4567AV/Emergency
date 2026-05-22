@@ -1,0 +1,103 @@
+@page
+@model EmergencyDispatch.Pages.Dispatch.IndexModel
+@{ ViewData["Title"] = "Emergency Dispatch"; Layout = "_Layout"; }
+
+<div class="terminal-shell">
+
+    <div class="topbar">
+        <div class="topbar-left">
+            <span class="live-badge"><span class="pulse-dot"></span>LIVE</span>
+            <span class="topbar-title">Emergency Dispatch Terminal</span>
+        </div>
+        <span class="topbar-clock" id="clock">--:--:--</span>
+    </div>
+
+    <div class="terminal-body">
+
+        <p class="section-label">01 &mdash; Select case type</p>
+        <div class="case-grid" role="group" aria-label="Case type">
+
+            <button type="button" class="case-btn medical @(Model.SelectedCase=="Medical"?"selected":"")"
+                    data-case="Medical" aria-pressed="@(Model.SelectedCase=="Medical"?"true":"false")"
+                    onclick="selectCase(this)">
+                <span class="case-icon">&#128657;</span>
+                <span class="case-label">Medical</span>
+            </button>
+
+            <button type="button" class="case-btn fire @(Model.SelectedCase=="Fire"?"selected":"")"
+                    data-case="Fire" aria-pressed="@(Model.SelectedCase=="Fire"?"true":"false")"
+                    onclick="selectCase(this)">
+                <span class="case-icon">&#128293;</span>
+                <span class="case-label">Fire</span>
+            </button>
+
+            <button type="button" class="case-btn accident @(Model.SelectedCase=="Accident"?"selected":"")"
+                    data-case="Accident" aria-pressed="@(Model.SelectedCase=="Accident"?"true":"false")"
+                    onclick="selectCase(this)">
+                <span class="case-icon">&#128663;</span>
+                <span class="case-label">Accident</span>
+            </button>
+
+            <button type="button" class="case-btn general @(Model.SelectedCase=="GeneralAssistance"?"selected":"")"
+                    data-case="GeneralAssistance" aria-pressed="@(Model.SelectedCase=="GeneralAssistance"?"true":"false")"
+                    onclick="selectCase(this)">
+                <span class="case-icon">&#128170;</span>
+                <span class="case-label">General Assistance</span>
+            </button>
+
+        </div>
+
+        <p class="section-label">02 &mdash; Urgency level</p>
+        <div class="severity-row" role="group" aria-label="Urgency level">
+            <button type="button" class="sev-btn low @(Model.SelectedSeverity=="Low"?"selected":"")"
+                    data-sev="Low" aria-pressed="@(Model.SelectedSeverity=="Low"?"true":"false")"
+                    onclick="selectSev(this)">
+                <span class="sev-dot low-dot"></span> Low
+            </button>
+            <button type="button" class="sev-btn medium @(Model.SelectedSeverity=="Medium"?"selected":"")"
+                    data-sev="Medium" aria-pressed="@(Model.SelectedSeverity=="Medium"?"true":"false")"
+                    onclick="selectSev(this)">
+                <span class="sev-dot medium-dot"></span> Medium
+            </button>
+            <button type="button" class="sev-btn critical @(Model.SelectedSeverity=="Critical"?"selected":"")"
+                    data-sev="Critical" aria-pressed="@(Model.SelectedSeverity=="Critical"?"true":"false")"
+                    onclick="selectSev(this)">
+                <span class="sev-dot critical-dot"></span> Critical
+            </button>
+        </div>
+
+        <p class="section-label">03 &mdash; Location</p>
+        <div class="location-card">
+            <div class="location-left">
+                <span class="loc-icon">&#128205;</span>
+                <span class="loc-label">AML / GPS</span>
+                <span class="location-coord" id="coordsDisplay">Acquiring&hellip;</span>
+            </div>
+            <span class="gps-badge" id="gpsBadge">Searching</span>
+        </div>
+
+        <form method="post" id="dispatchForm">
+            @Html.AntiForgeryToken()
+            <input type="hidden" asp-for="SelectedCase"     id="hdnCase" />
+            <input type="hidden" asp-for="SelectedSeverity" id="hdnSev" />
+            <input type="hidden" asp-for="Latitude"         id="hdnLat" />
+            <input type="hidden" asp-for="Longitude"        id="hdnLng" />
+
+            <button type="button" class="submit-btn" id="submitBtn" disabled onclick="submitDispatch()">
+                <span id="btnText">&#128680; &nbsp;Dispatch Emergency</span>
+            </button>
+        </form>
+
+        @if (!ViewData.ModelState.IsValid)
+        {
+            <div class="alert-error" role="alert">
+                <div asp-validation-summary="All"></div>
+            </div>
+        }
+
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/dispatch.js" asp-append-version="true"></script>
+}

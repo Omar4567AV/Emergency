@@ -1,0 +1,117 @@
+@page
+@model Emergency.center.Pages.Dispatch.ConfirmationModel
+@{ ViewData["Title"] = "Dispatch Confirmed"; Layout = "_Layout"; }
+
+<div class="terminal-shell">
+
+    <div class="topbar">
+        <div class="topbar-left">
+            <span class="live-badge"><span class="pulse-dot"></span>LIVE</span>
+            <span class="topbar-title">Emergency Dispatch Terminal</span>
+        </div>
+        <span class="topbar-clock" id="clock">--:--:--</span>
+    </div>
+
+    <div class="terminal-body">
+
+        <!-- Hero -->
+        <div class="confirm-hero">
+            <div class="check-ring">
+                <div class="check-circle">&#10003;</div>
+            </div>
+            <h1 class="confirm-title">Dispatch Confirmed</h1>
+            <p class="confirm-sub">
+                @Model.CaseType &nbsp;&mdash;&nbsp; @Model.Severity Severity
+                @if (Model.IsMultiCenter) { <span class="badge-tag multi">Multi-Center</span> }
+                @if (Model.IsCrossCity)   { <span class="badge-tag cross">Cross-City</span>   }
+            </p>
+        </div>
+
+        <!-- Meta row -->
+        <div class="meta-row">
+            <div class="meta-card">
+                <span class="meta-label">Case ID</span>
+                <span class="meta-value mono">@Model.DispatchId</span>
+            </div>
+            <div class="meta-card">
+                <span class="meta-label">Dispatched At</span>
+                <span class="meta-value mono">@Model.DispatchedAt.ToLocalTime().ToString("HH:mm:ss")</span>
+            </div>
+        </div>
+
+        <!-- Dispatched Units -->
+        @if (Model.Units.Any())
+        {
+            <p class="section-label" style="margin-top:1.4rem;">Dispatched Units (@Model.Units.Count)</p>
+            <div class="units-list">
+                @foreach (var unit in Model.Units)
+                {
+                    <div class="unit-row @(unit.IsCrossCity ? "cross-city" : "")">
+                        <div class="unit-type-badge">@unit.Type</div>
+                        <div class="unit-info">
+                            <span class="unit-id mono">@unit.VehicleId</span>
+                            <span class="unit-center">@unit.CenterName</span>
+                            <span class="unit-city">@unit.City</span>
+                        </div>
+                        <div class="unit-dist">
+                            <span class="dist-km">@unit.DistanceKm.ToString("F1") km</span>
+                            @if (unit.IsCrossCity) { <span class="cross-tag">cross-city</span> }
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+
+        <!-- Hospital -->
+        @if (!string.IsNullOrEmpty(Model.HospitalName))
+        {
+            <p class="section-label" style="margin-top:1.4rem;">
+                Hospital Assignment@(Model.HospitalRerouted ? " (rerouted)" : "")
+            </p>
+            <div class="hospital-card @(Model.HospitalRerouted ? "rerouted" : "")">
+                <div class="hosp-icon">&#43;</div>
+                <div class="hosp-info">
+                    <span class="hosp-name">@Model.HospitalName</span>
+                    <span class="hosp-city">@Model.HospitalCity</span>
+                </div>
+                @if (!string.IsNullOrEmpty(Model.HospitalPhone))
+                {
+                    <span class="hosp-phone mono">@Model.HospitalPhone</span>
+                }
+            </div>
+        }
+
+        <!-- Algorithm Log -->
+        @if (Model.AlgorithmLog.Any())
+        {
+            <p class="section-label" style="margin-top:1.4rem;">Algorithm Log</p>
+            <div class="log-box">
+                @foreach (var line in Model.AlgorithmLog)
+                {
+                    <div class="log-line @(line.Contains("ASSIGNED") ? "log-assigned" :
+                                           line.Contains("WARNING")  ? "log-warn"     :
+                                           line.Contains("[")        ? "log-header"   : "")">
+                        @line
+                    </div>
+                }
+            </div>
+        }
+
+        <div class="confirm-footer">
+            <a asp-page="Index" class="new-case-btn">+ &nbsp;New Case</a>
+        </div>
+
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            function tick() {
+                var el = document.getElementById("clock");
+                if (el) el.textContent = new Date().toLocaleTimeString("en-GB");
+            }
+            tick(); setInterval(tick, 1000);
+        })();
+    </script>
+}
